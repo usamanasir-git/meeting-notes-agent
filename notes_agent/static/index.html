@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>meeting-notes-agent</title>
+<style>
+  :root { --bg:#0b0e14; --surface:#141924; --line:#232a38; --ink:#eef1f6; --dim:#8a93a6; --teal:#4fd1c5; --amber:#f0a857; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { width:min(860px, 100% - 2rem); margin:3rem auto; }
+  h1 { margin:0; font-size:1.6rem; }
+  .lead { color:var(--dim); margin:.4rem 0 1.5rem; }
+  form, section { border:1px solid var(--line); background:var(--surface); border-radius:14px; padding:1.25rem; }
+  form { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; }
+  input[type=file] { flex:1; min-width:0; color:var(--dim); }
+  button { padding:.6rem 1rem; border:0; border-radius:8px; background:var(--teal); color:#04110f; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--teal); border:1px solid var(--teal); }
+  button:disabled { opacity:.6; }
+  #status { color:var(--amber); margin:1rem 0; min-height:1.5em; }
+  section { margin-top:1rem; }
+  section[hidden] { display:none; }
+  pre { white-space:pre-wrap; word-wrap:break-word; margin:0; font:14px/1.6 ui-monospace, "Cascadia Code", Menlo, monospace; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:.75rem; }
+  .row h2 { margin:0; font-size:1rem; }
+  footer { color:var(--dim); font-size:.85rem; margin-top:1.5rem; }
+  a { color:var(--teal); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Meeting notes agent</h1>
+  <p class="lead">Upload the transcript your meeting tool exports (.vtt, .srt or .txt). You get a summary,
+    decisions, action items and a follow-up email draft.</p>
+  <form id="upload">
+    <label for="file" hidden>Transcript file</label>
+    <input id="file" name="file" type="file" accept=".vtt,.srt,.txt,.mp3,.wav,.m4a" required>
+    <button type="submit">Make notes</button>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="result" hidden>
+    <div class="row"><h2>Notes (Markdown)</h2><button type="button" class="ghost" id="copy">Copy</button></div>
+    <pre id="markdown"></pre>
+  </section>
+  <footer>Open source · <a href="https://github.com/usamanasir-git/meeting-notes-agent">source</a> ·
+    Need an agent like this for your team? <a href="https://usamanasir.com">usamanasir.com</a></footer>
+</main>
+<script>
+  const form = document.getElementById('upload');
+  const status = document.getElementById('status');
+  const result = document.getElementById('result');
+  const output = document.getElementById('markdown');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector('button');
+    btn.disabled = true;
+    status.textContent = 'Reading the meeting…';
+    result.hidden = true;
+    try {
+      const res = await fetch('/api/notes', { method: 'POST', body: new FormData(form) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || res.status);
+      output.textContent = data.markdown;
+      result.hidden = false;
+      status.textContent = '';
+    } catch (err) {
+      status.textContent = `Couldn't make notes: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('copy').addEventListener('click', async () => {
+    await navigator.clipboard.writeText(output.textContent);
+    status.textContent = 'Copied.';
+  });
+</script>
+</body>
+</html>
